@@ -1449,15 +1449,6 @@ export interface WindowStats {
   upstream_errors?: number | null // Today stats only; absent when ops monitoring is disabled
 }
 
-export interface QuotaEstimate {
-  source?: 'current' | 'historical'
-  seven_day_share_percent?: number
-  total_cost?: number
-  remaining_cost?: number
-  sampled_at?: string
-  unavailable_reason?: string
-}
-
 export interface UsageProgress {
   utilization: number // Percentage (0-100+, 100 = 100%)
   utilization_unknown?: boolean

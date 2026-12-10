@@ -4,7 +4,15 @@
  */
 
 import { apiClient } from '../client'
-import type { QuotaEstimate } from '@/types'
+
+export interface QuotaEstimate {
+  source?: 'current' | 'historical'
+  seven_day_share_percent?: number
+  total_cost?: number
+  remaining_cost?: number
+  sampled_at?: string
+  unavailable_reason?: string
+}
 
 export type Provider =
   | 'openai'

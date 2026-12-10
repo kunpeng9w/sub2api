@@ -103,11 +103,14 @@ func (a *EgressAuditor) begin(ctx context.Context, account *Account, route, targ
 	}
 	fields := []any{"attempt_id", uuid.NewString(), "account_id", accountID, "account_name", accountName,
 		"proxy_id", proxyID, "proxy_name", name, "proxy_endpoint_name", name, "proxy_endpoint", endpoint, "route_kind", kind, "target_host", host, "protocol", protocol}
-	for _, key := range []ctxkey.Key{ctxkey.RequestID, ctxkey.ClientRequestID, ctxkey.UserID, ctxkey.APIKeyID, ctxkey.RetryCount, ctxkey.AccountSwitchCount} {
+	for _, key := range []ctxkey.Key{ctxkey.RequestID, ctxkey.ClientRequestID, ctxkey.UserID, ctxkey.RetryCount, ctxkey.AccountSwitchCount} {
 		if v := ctx.Value(key); v != nil {
-			labels := map[ctxkey.Key]string{ctxkey.RequestID: "request_id", ctxkey.ClientRequestID: "client_request_id", ctxkey.UserID: "user_id", ctxkey.APIKeyID: "api_key_id", ctxkey.RetryCount: "retry_count", ctxkey.AccountSwitchCount: "account_switch_count"}
+			labels := map[ctxkey.Key]string{ctxkey.RequestID: "request_id", ctxkey.ClientRequestID: "client_request_id", ctxkey.UserID: "user_id", ctxkey.RetryCount: "retry_count", ctxkey.AccountSwitchCount: "account_switch_count"}
 			fields = append(fields, labels[key], v)
 		}
+	}
+	if scope := headerOverrideScopeFromContext(ctx); scope != nil {
+		fields = append(fields, "api_key_id", scope.apiKeyID)
 	}
 	if p, ok := monitorrequest.From(ctx); ok {
 		fields = append(fields, "monitor_id", p.MonitorID, "actor_id", p.ActorID, "trigger", p.Trigger)

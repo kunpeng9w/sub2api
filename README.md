@@ -496,7 +496,7 @@ Build and run from source code for development or customization.
 #### Prerequisites
 
 - Go 1.21+
-- Node.js 24+
+- Node.js 18+
 - PostgreSQL 15+
 - Redis 7+
 

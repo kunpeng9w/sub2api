@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import AccountProxyField from '../AccountProxyField.vue'
 
 const { getEgressPolicy } = vi.hoisted(() => ({ getEgressPolicy: vi.fn() }))
-vi.mock('@/api/admin', () => ({ adminAPI: { accounts: { getEgressPolicy } } }))
+vi.mock('@/api/admin/accountEgressPolicy', () => ({ getEgressPolicy }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 
 function render(extra = {}) {
@@ -23,7 +23,7 @@ describe('account egress policy', () => {
     await flushPromises()
     const selector = wrapper.findComponent({ name: 'ProxySelector' })
     expect(selector.exists()).toBe(true)
-    expect(wrapper.find('[data-testid="claude-proxy-priority"]').text()).toBe('admin.accounts.claudeProxyPriorityHint')
+    expect(wrapper.find('[data-testid="claude-proxy-priority"]').text()).toBe('accountEgressPolicy.claudeProxyPriorityHint')
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()
     selector.vm.$emit('update:modelValue', 72)
     expect(wrapper.emitted('update:modelValue')).toEqual([[72]])
