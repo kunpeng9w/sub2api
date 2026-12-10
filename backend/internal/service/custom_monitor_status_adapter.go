@@ -12,7 +12,7 @@ import (
 // Status adaptation is kept together without altering execution, route pinning,
 // history persistence or the scheduler's account eligibility rules.
 // monitorQuotaWindowStatus 按全局 5h/7d 窗口判定，Ollama Credits 按余额判定。
-func monitorQuotaWindowStatus(snapshot *domain.MonitorQuotaSnapshot) (string, string) {
+func monitorQuotaWindowStatus(snapshot *domain.MonitorQuotaSnapshot, checkedAt time.Time) (string, string) {
 	status, message := MonitorStatusError, "global 5h/7d quota unavailable"
 	if snapshot == nil || !snapshot.Success {
 		return status, message
@@ -20,6 +20,12 @@ func monitorQuotaWindowStatus(snapshot *domain.MonitorQuotaSnapshot) (string, st
 	for _, tier := range snapshot.Tiers {
 		if tier.Label != "" || (tier.Window != "5h" && tier.Window != "7d") {
 			continue
+		}
+		// Ollama 用量由请求活动刷新，快照可能仍记录上一窗口的用量。
+		if snapshot.Source == monitorQuotaSourceOllamaCloud && tier.ResetAt != "" {
+			if resetAt, err := time.Parse(time.RFC3339, tier.ResetAt); err == nil && !resetAt.After(checkedAt) {
+				continue
+			}
 		}
 		if status == MonitorStatusError {
 			status, message = MonitorStatusOperational, ""

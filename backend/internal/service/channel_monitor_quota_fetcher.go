@@ -701,7 +701,7 @@ func deriveQuotaCheckResult(snapshot *domain.MonitorQuotaSnapshot, model string,
 		res.Status = MonitorStatusError
 		res.Message = snapshot.Error
 	default:
-		res.Status, res.Message = monitorQuotaWindowStatus(snapshot)
+		res.Status, res.Message = monitorQuotaWindowStatus(snapshot, checkedAt)
 	}
 	return res
 }

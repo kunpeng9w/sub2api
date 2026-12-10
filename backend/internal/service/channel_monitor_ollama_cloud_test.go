@@ -309,3 +309,25 @@ func TestMonitorAccountQuotaCapability_OllamaCloudEligibility(t *testing.T) {
 	relay.Credentials["base_url"] = "https://relay.example.com/v1"
 	require.ErrorIs(t, monitorAccountQuotaCapability(relay), ErrChannelMonitorAccountNotSupportable)
 }
+
+func TestChannelMonitorOllamaCloudResetWindowStatus(t *testing.T) {
+	resetAt := time.Date(2026, 1, 2, 12, 0, 0, 0, time.UTC)
+	quota := &domain.MonitorQuotaSnapshot{
+		Source:  monitorQuotaSourceOllamaCloud,
+		Success: true,
+		Tiers:   []domain.MonitorQuotaTier{{Window: "5h", UsedPercent: 100, ResetAt: resetAt.Format(time.RFC3339)}},
+	}
+	require.Equal(t, MonitorStatusFailed, deriveQuotaCheckResult(quota, "quota", resetAt.Add(-time.Second)).Status)
+	require.Equal(t, MonitorStatusError, deriveQuotaCheckResult(quota, "quota", resetAt).Status)
+
+	probe := &CheckResult{Status: MonitorStatusOperational, CheckedAt: resetAt.Add(time.Minute)}
+	attachQuotaSnapshot([]*CheckResult{probe}, quota)
+	require.Equal(t, MonitorStatusOperational, probe.Status)
+	require.Same(t, quota, probe.Quota)
+	require.Equal(t, 100.0, probe.Quota.Tiers[0].UsedPercent)
+
+	quota.Tiers = append(quota.Tiers, domain.MonitorQuotaTier{Window: "7d", UsedPercent: 100, ResetAt: resetAt.Add(time.Hour).Format(time.RFC3339)})
+	attachQuotaSnapshot([]*CheckResult{probe}, quota)
+	require.Equal(t, MonitorStatusFailed, probe.Status)
+	require.Contains(t, probe.Message, "7d")
+}

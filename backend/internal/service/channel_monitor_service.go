@@ -710,7 +710,7 @@ func attachQuotaSnapshot(results []*CheckResult, snapshot *domain.MonitorQuotaSn
 	}
 	primary := results[0]
 	primary.Quota = snapshot
-	status, hint := monitorQuotaWindowStatus(snapshot)
+	status, hint := monitorQuotaWindowStatus(snapshot, primary.CheckedAt)
 	for _, res := range results {
 		if status == MonitorStatusFailed &&
 			(res.Status == MonitorStatusOperational || res.Status == MonitorStatusDegraded) {
