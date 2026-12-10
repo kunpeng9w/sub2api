@@ -165,6 +165,7 @@ jobs:
             internal/service:TestWSIngress_OAuthStringInputConvertedBeforeUpstream \
             internal/service:TestOpenAIWSHTTPBridgeRejectsUnresolvedPreviousResponseID \
             internal/service:TestOpenAIForwardRetriesConnectionResetBeforeOutputOnSameAccount \
+            internal/repository:TestEgressAuditHTTPGzipCountsTransportBytes \
             internal/repository:TestGzipUpstreamRequestBodyCompresses
       - uses: actions/upload-artifact@v7
         if: always()

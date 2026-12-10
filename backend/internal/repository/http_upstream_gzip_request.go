@@ -8,6 +8,8 @@ import (
 	"mime"
 	"net/http"
 	"strings"
+
+	"github.com/Wei-Shaw/sub2api/internal/service"
 )
 
 const (
@@ -26,29 +28,28 @@ var upstreamGzipSlots = make(chan struct{}, upstreamGzipConcurrency)
 type upstreamRequestGzipTransport struct {
 	base     http.RoundTripper
 	upstream *httpUpstreamService
+	audit    *service.EgressAuditAttempt
 }
 
 func (t *upstreamRequestGzipTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	return t.base.RoundTrip(t.upstream.gzipUpstreamRequestBody(req))
+	req = t.upstream.gzipUpstreamRequestBody(req)
+	return t.base.RoundTrip(t.audit.TraceRequest(req))
 }
 
-// httpClientWithGzip wraps client with a gzip request-body transport when the
-// host allowlist is configured. The transport and its connection pool are
-// shared with the original client.
-func (s *httpUpstreamService) httpClientWithGzip(client *http.Client) *http.Client {
+// prepareUpstreamRequestBody traces body reads at the transport boundary when
+// gzip is configured, so the audit counts the transmitted body and skips the
+// replay read used to build the compressed copy.
+func (s *httpUpstreamService) prepareUpstreamRequestBody(client *http.Client, req *http.Request, audit *service.EgressAuditAttempt) (*http.Client, *http.Request) {
 	if client == nil || s.cfg == nil || len(s.cfg.Gateway.UpstreamGzipRequestHosts) == 0 {
-		return client
-	}
-	if _, ok := client.Transport.(*upstreamRequestGzipTransport); ok {
-		return client
+		return client, audit.TraceRequest(req)
 	}
 	clone := *client
 	base := client.Transport
 	if base == nil {
 		base = http.DefaultTransport
 	}
-	clone.Transport = &upstreamRequestGzipTransport{base: base, upstream: s}
-	return &clone
+	clone.Transport = &upstreamRequestGzipTransport{base: base, upstream: s, audit: audit}
+	return &clone, req
 }
 
 // gzipUpstreamRequestBody returns req unchanged unless it is a replayable JSON
