@@ -46,17 +46,17 @@ type MonitorQuotaTier struct {
 //   - "usage"      海外平台（AccountUsageService.GetUsage）
 //   - "cn_quota"   国产 Coding Plan（CNProviderQuotaService.QueryUsage）
 //   - "cn_balance" 国产按量付费余额（CNProviderBalanceService.QueryBalance）
+//   - "ollama_quota" Ollama Cloud 官方用量快照
 type MonitorQuotaSnapshot struct {
 	Source    string             `json:"source"`
 	Success   bool               `json:"success"`
 	Tiers     []MonitorQuotaTier `json:"tiers,omitempty"`
-	Balance   *float64           `json:"balance,omitempty"`    // cn_balance 主余额
+	Balance   *float64           `json:"balance,omitempty"`    // 主余额
 	Balances  []MonitorBalance   `json:"balances,omitempty"`   // 多币种余额（如 DeepSeek CNY+USD）
 	Currency  string             `json:"currency,omitempty"`   // 主余额币种
 	PlanLevel string             `json:"plan_level,omitempty"` // 套餐等级（如智谱 level）
-	// BalanceLow 余额低于阈值或账号被上游标记不可用（仅 cn_balance 来源）。
-	// 抓取器按 Gateway.CNProviders.BalanceThreshold 判定，口径与账号停调
-	// （CNProviderBalanceCheckService.checkOne）一致：任一币种达标即健康。
+	// BalanceLow 表示国产按量付费账号或 Ollama Cloud Credits 账号余额低于阈值，
+	// 或国产按量付费账号被上游标记为不可用。多币种余额任一币种达标即健康。
 	BalanceLow bool `json:"balance_low,omitempty"`
 	// CredentialInvalid 上游 401/403 鉴权失败（区别于网络/解析错误），
 	// 检测状态据此推导 failed 而非 error。

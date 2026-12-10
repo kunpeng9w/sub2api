@@ -161,6 +161,7 @@ jobs:
             internal/service:TestStrictEgressConcurrentAccountRefreshAndMonitorSampling \
             internal/service:TestQuotaEstimateOpenAIActiveAndSparkQueriesStampOnlyReturnedWindow \
             internal/service:TestQuotaFetcher_OllamaCloudOkSnapshotMapsTiersAndBalance \
+            internal/service:TestQuotaFetcher_OllamaCloudCreditsModeSuppressesWindowTiers \
             internal/service:TestWSIngress_OAuthStringInputConvertedBeforeUpstream \
             internal/service:TestOpenAIWSHTTPBridgeRejectsUnresolvedPreviousResponseID \
             internal/service:TestOpenAIForwardRetriesConnectionResetBeforeOutputOnSameAccount \

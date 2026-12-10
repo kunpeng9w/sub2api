@@ -21,6 +21,8 @@ import (
 	"golang.org/x/sync/singleflight"
 )
 
+const monitorQuotaSourceOllamaCloud = "ollama_quota"
+
 // 渠道监控「配额模式」的配额抓取器。
 //
 // 不直接对接上游，而是把账号侧现成的用量服务归一成 domain.MonitorQuotaSnapshot：
@@ -497,11 +499,11 @@ func (f *ChannelMonitorQuotaFetcher) fetchCNBalance(ctx context.Context, account
 // 快照缺失/失败时返回带可解释原因的错误快照，而不是笼统的「不支持用量查询」。
 func (f *ChannelMonitorQuotaFetcher) fetchOllamaCloudQuota(account *Account, now time.Time) *domain.MonitorQuotaSnapshot {
 	if reason := ollamaCloudUsageEligibilityReason(account); reason != "" {
-		return quotaErrorSnapshot("ollama_quota", "ollama cloud usage unavailable: "+ollamaCloudUsageReasonHint(reason), now)
+		return quotaErrorSnapshot(monitorQuotaSourceOllamaCloud, "ollama cloud usage unavailable: "+ollamaCloudUsageReasonHint(reason), now)
 	}
 	snapshot := decodeOllamaCloudUsageSnapshot(account.Extra)
 	if snapshot == nil {
-		return quotaErrorSnapshot("ollama_quota",
+		return quotaErrorSnapshot(monitorQuotaSourceOllamaCloud,
 			"no ollama cloud usage snapshot yet; snapshots are captured from the official ollama.com usage page on request activity", now)
 	}
 	fetchedAt := now
@@ -510,7 +512,7 @@ func (f *ChannelMonitorQuotaFetcher) fetchOllamaCloudQuota(account *Account, now
 	}
 	if snapshot.Status != OllamaCloudUsageStatusOK {
 		return &domain.MonitorQuotaSnapshot{
-			Source: "ollama_quota",
+			Source: monitorQuotaSourceOllamaCloud,
 			// 401 是 settings 页会话过期（抓取通道凭据），不是账号 API key 失效，
 			// 不置 CredentialInvalid——渠道本身可能仍然健康。
 			Success: false,
@@ -522,11 +524,11 @@ func (f *ChannelMonitorQuotaFetcher) fetchOllamaCloudQuota(account *Account, now
 		}
 	}
 	if snapshot.Data == nil {
-		return quotaErrorSnapshot("ollama_quota",
+		return quotaErrorSnapshot(monitorQuotaSourceOllamaCloud,
 			fmt.Sprintf("ollama cloud usage snapshot has no data (fetched at %s)", formatOllamaCloudFetchedAt(snapshot.FetchedAt)), now)
 	}
 	out := &domain.MonitorQuotaSnapshot{
-		Source:    "ollama_quota",
+		Source:    monitorQuotaSourceOllamaCloud,
 		Success:   true,
 		PlanLevel: snapshot.Data.Plan,
 		FetchedAt: fetchedAt,

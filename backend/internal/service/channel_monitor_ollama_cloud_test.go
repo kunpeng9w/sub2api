@@ -264,26 +264,38 @@ func TestParseOllamaCloudBalanceUSD_RejectsNonFiniteValues(t *testing.T) {
 }
 
 func TestQuotaFetcher_OllamaCloudCreditsModeSuppressesWindowTiers(t *testing.T) {
-	fetcher, _, _, _, accounts := newQuotaFetcherTestSetup(t)
-	account := ollamaCloudQuotaTestAccount(37, ollamaCloudUsageSnapshotExtra(
-		OllamaCloudUsageStatusOK, time.Now().UTC(),
-		&OllamaCloudUsageData{
-			Plan:     "credits",
-			FiveHour: &OllamaCloudUsageWindow{UsedPercent: 98.0},
-			SevenDay: &OllamaCloudUsageWindow{UsedPercent: 95.0},
-			Balance:  "$42.00",
-		},
-		"",
-	))
-	account.Credentials["account_mode"] = AccountModeOllamaCredits
-	accounts.accounts[37] = account
+	for _, tc := range []struct {
+		name       string
+		rawBalance string
+		balance    float64
+		status     string
+	}{
+		{"healthy", "$42.00", 42, MonitorStatusOperational},
+		{"low balance", "$0.25", 0.25, MonitorStatusDegraded},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fetcher, _, _, _, accounts := newQuotaFetcherTestSetup(t)
+			account := ollamaCloudQuotaTestAccount(37, ollamaCloudUsageSnapshotExtra(
+				OllamaCloudUsageStatusOK, time.Now().UTC(),
+				&OllamaCloudUsageData{
+					Plan:     "credits",
+					FiveHour: &OllamaCloudUsageWindow{UsedPercent: 98.0},
+					SevenDay: &OllamaCloudUsageWindow{UsedPercent: 95.0},
+					Balance:  tc.rawBalance,
+				},
+				"",
+			))
+			account.Credentials["account_mode"] = AccountModeOllamaCredits
+			accounts.accounts[37] = account
 
-	snapshot := fetcher.Fetch(context.Background(), 37)
-	require.True(t, snapshot.Success)
-	require.Empty(t, snapshot.Tiers, "credits 账号不应透出残留 5h/7d 窗口触发误告警")
-	require.NotNil(t, snapshot.Balance)
-	require.InDelta(t, 42.0, *snapshot.Balance, 1e-9)
-	require.Equal(t, MonitorStatusOperational, deriveQuotaCheckResult(snapshot, "quota", time.Now()).Status)
+			snapshot := fetcher.Fetch(context.Background(), 37)
+			require.True(t, snapshot.Success)
+			require.Empty(t, snapshot.Tiers, "credits 账号不应透出残留 5h/7d 窗口触发误告警")
+			require.NotNil(t, snapshot.Balance)
+			require.InDelta(t, tc.balance, *snapshot.Balance, 1e-9)
+			require.Equal(t, tc.status, deriveQuotaCheckResult(snapshot, "quota", time.Now()).Status)
+		})
+	}
 }
 
 func TestMonitorAccountQuotaCapability_OllamaCloudEligibility(t *testing.T) {

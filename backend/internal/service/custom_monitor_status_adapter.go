@@ -11,7 +11,7 @@ import (
 
 // Status adaptation is kept together without altering execution, route pinning,
 // history persistence or the scheduler's account eligibility rules.
-// monitorQuotaWindowStatus 只按全局 5h/7d 窗口判定；其他窗口和余额仅供展示。
+// monitorQuotaWindowStatus 按全局 5h/7d 窗口判定，Ollama 仅有余额时按余额判定。
 func monitorQuotaWindowStatus(snapshot *domain.MonitorQuotaSnapshot) (string, string) {
 	status, message := MonitorStatusError, "global 5h/7d quota unavailable"
 	if snapshot == nil || !snapshot.Success {
@@ -34,6 +34,12 @@ func monitorQuotaWindowStatus(snapshot *domain.MonitorQuotaSnapshot) (string, st
 			status = MonitorStatusDegraded
 			message = fmt.Sprintf("quota high: %s at %.1f%%", tier.Window, tier.UsedPercent)
 		}
+	}
+	if status == MonitorStatusError && snapshot.Source == monitorQuotaSourceOllamaCloud && snapshot.Balance != nil {
+		if snapshot.BalanceLow {
+			return MonitorStatusDegraded, fmt.Sprintf("balance low: %g %s", *snapshot.Balance, snapshot.Currency)
+		}
+		return MonitorStatusOperational, ""
 	}
 	return status, message
 }
