@@ -4,7 +4,15 @@
  */
 
 import { apiClient } from '../client'
-import type { QuotaEstimate } from '@/types'
+
+export interface QuotaEstimate {
+  source?: 'current' | 'historical'
+  seven_day_share_percent?: number
+  total_cost?: number
+  remaining_cost?: number
+  sampled_at?: string
+  unavailable_reason?: string
+}
 
 export type Provider =
   | 'openai'
@@ -17,6 +25,7 @@ export type Provider =
   | 'deepseek'
   | 'minimax'
   | 'opencode_go'
+  | 'ollama_cloud'
 export type MonitorStatus = 'operational' | 'degraded' | 'failed' | 'error'
 /** 当前展示状态；暂停、未知不写入检测历史。 */
 export type MonitorDisplayStatus = MonitorStatus | 'paused' | 'unknown'

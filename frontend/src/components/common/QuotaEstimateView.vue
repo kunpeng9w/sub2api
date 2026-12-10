@@ -12,7 +12,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useNow } from '@vueuse/core'
-import type { QuotaEstimate } from '@/types'
+import type { QuotaEstimate } from '@/api/admin/channelMonitor'
 const props = defineProps<{ estimate?: QuotaEstimate | null; resetsAt?: string | null }>()
 const { t } = useI18n()
 const now = useNow({ interval: 30000 })

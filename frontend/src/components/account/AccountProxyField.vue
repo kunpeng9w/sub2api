@@ -2,7 +2,7 @@
   <div>
     <ProxySelector :model-value="modelValue" :proxies="proxies" @update:model-value="$emit('update:modelValue', $event)" />
     <div v-if="managed" class="input-hint" data-testid="claude-proxy-priority">
-      {{ t('admin.accounts.claudeProxyPriorityHint') }}
+      {{ t('accountEgressPolicy.claudeProxyPriorityHint') }}
     </div>
   </div>
 </template>
@@ -10,7 +10,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { adminAPI } from '@/api/admin'
+import { getEgressPolicy } from '@/api/admin/accountEgressPolicy'
 import ProxySelector from '@/components/common/ProxySelector.vue'
 import type { Proxy } from '@/types'
 
@@ -37,7 +37,7 @@ const managed = computed(() => {
 })
 onMounted(async () => {
   try {
-    const policy = await adminAPI.accounts.getEgressPolicy()
+    const policy = await getEgressPolicy()
     enabled.value = policy.claude_egress_enabled
     domains.value = policy.official_domains
   } catch {

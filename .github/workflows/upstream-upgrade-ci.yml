@@ -73,7 +73,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        baseline: ['56ef3746843ba857d281b39049a36fa82d9cad56', 'd88c4f3cbfbc51a5d74d769c6c5ce10bb91b5761']
+        baseline: ['56ef3746843ba857d281b39049a36fa82d9cad56', '45db9d28283ec7e37fb2e9eb4db065872e757e9e']
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -100,11 +100,12 @@ jobs:
           git archive "${{ matrix.baseline }}" backend/migrations | tar -x -C "$RUNNER_TEMP/baseline"
           git diff --exit-code 56ef3746843ba857d281b39049a36fa82d9cad56 -- backend/migrations/249_channel_monitor_manual_access.sql backend/migrations/250_channel_monitor_sort_order.sql
           git diff --exit-code dab829a4e9b7d1cc307189aea8b0319eb29e29d0 -- backend/migrations/249_mcp_oauth.sql
-      - name: Preserve deployed migrations and upstream 252 verbatim
+      - name: Preserve deployed and new upstream migrations verbatim
         run: |
           # Allow new migrations. A rename must still fail as a deletion of the deployed path.
-          git diff --exit-code --no-renames --diff-filter=a d88c4f3cbfbc51a5d74d769c6c5ce10bb91b5761 -- 'backend/migrations/*.sql'
+          git diff --exit-code --no-renames --diff-filter=a 45db9d28283ec7e37fb2e9eb4db065872e757e9e -- 'backend/migrations/*.sql'
           git diff --exit-code 5af9afb588c4b014b3df9db7d4073af1f8ae01b6 -- backend/migrations/252_channel_pricing_ultrafast_multiplier.sql
+          git diff --exit-code aa5d53fe81509314f371d53e3b3aa6495ac88b00 -- backend/migrations/243_ollama_cloud_channel_monitor_provider.sql
       - name: Run real migration runner against disposable databases
         working-directory: backend
         env:
@@ -140,7 +141,7 @@ jobs:
         run: |
           set -o pipefail
           bash ../ops/scripts/ci/test-isolated.sh go test -race -json -tags=unit -p 1 -count=1 ./internal/config ./internal/service ./internal/repository ./internal/pkg/httputil ./internal/handler ./internal/handler/admin ./internal/server/routes \
-            -run 'TestValidateConcurrencyPingInterval|TestUsageBillingLane|TestOpenAIPassthroughModelFilter|TestCodexRequestBodyIdentity|TestBuildOpenAIWSHeadersNamespaces|TestOpenAIGatewayService_BuildOpenAIWSHeadersDeviceMode|TestBuildVertexGeminiAccountURL|TestBuildUsageInfo_ScopedFableLimits|TestPassiveUsage.*Fable|TestAccountUsageService|TestUsageFailureInfo|TestScopedAdmin|TestEgressAudit|TestHTTPUpstreamDrain|TestStrictEgress|TestChannelMonitor|TestQuotaEstimate|TestUsageWindow|TestOpenAISevenDay|TestAccountUsageService_SetupToken|Test.*(BodyBudget|BodyMemory|ReadTimeout|WriteTimeout|NonStream|WSHTTPBridge|Images)' \
+            -run 'TestValidateConcurrencyPingInterval|TestUsageBillingLane|TestOpenAIPassthroughModelFilter|TestCodexRequestBodyIdentity|TestBuildOpenAIWSHeadersNamespaces|TestOpenAIGatewayService_BuildOpenAIWSHeadersDeviceMode|TestBuildVertexGeminiAccountURL|TestBuildUsageInfo_ScopedFableLimits|TestPassiveUsage.*Fable|TestAccountUsageService|TestUsageFailureInfo|TestScopedAdmin|TestEgressAudit|TestHTTPUpstreamDrain|TestStrictEgress|TestChannelMonitor|TestQuotaEstimate|TestUsageWindow|TestOpenAISevenDay|TestAccountUsageService_SetupToken|TestGzipUpstreamRequestBody|TestQuotaFetcher_OllamaCloud|TestWSIngress_OAuthStringInputConvertedBeforeUpstream|Test.*(BodyBudget|BodyMemory|ReadTimeout|WriteTimeout|NonStream|WSHTTPBridge|Images|ConnectionReset|PreviousResponseNotFound)' \
             -timeout=20m 2>&1 | tee "$RUNNER_TEMP/upgrade-cross-regressions.log"
       - name: Require upstream semantic and custom adapter execution evidence
         run: |
@@ -158,7 +159,14 @@ jobs:
             internal/service:TestAccountUsageService_GetOpenAIUsage_RefreshFailureKeepsCachedDataAndReportsError \
             internal/service:TestScopedAdminOpenAIUsageRefreshNeverGeneratesModelRequests \
             internal/service:TestStrictEgressConcurrentAccountRefreshAndMonitorSampling \
-            internal/service:TestQuotaEstimateOpenAIActiveAndSparkQueriesStampOnlyReturnedWindow
+            internal/service:TestQuotaEstimateOpenAIActiveAndSparkQueriesStampOnlyReturnedWindow \
+            internal/service:TestQuotaFetcher_OllamaCloudOkSnapshotMapsTiersAndBalance \
+            internal/service:TestQuotaFetcher_OllamaCloudCreditsModeSuppressesWindowTiers \
+            internal/service:TestWSIngress_OAuthStringInputConvertedBeforeUpstream \
+            internal/service:TestOpenAIWSHTTPBridgeRejectsUnresolvedPreviousResponseID \
+            internal/service:TestOpenAIForwardRetriesConnectionResetBeforeOutputOnSameAccount \
+            internal/repository:TestEgressAuditHTTPGzipCountsTransportBytes \
+            internal/repository:TestGzipUpstreamRequestBodyCompresses
       - uses: actions/upload-artifact@v7
         if: always()
         with:

@@ -20,6 +20,15 @@ const (
 	// CompositeRouteSource 标识 composite 解析结果来自显式路由还是内置模型探测。
 	CompositeRouteSource Key = "ctx_composite_route_source"
 
+	// CompositeRequiredClaimStrength 是 composite 账号归属（account_model / account_pool）
+	// 构成时采用的声明层级：账号须达到该层级才能承接请求。
+	CompositeRequiredClaimStrength Key = "ctx_composite_required_claim_strength"
+
+	// CompositeCandidatePlatforms 是 composite 多平台候选池（account_pool 决策）
+	// 的参与平台集合（去重升序）。与 ResolvedTargetPlatform 互斥写入：池决策不
+	// 固定单一目标平台，选号期间不得被最终账号平台覆盖。
+	CompositeCandidatePlatforms Key = "ctx_composite_candidate_platforms"
+
 	// RequestID 为服务端生成/透传的请求 ID。
 	RequestID Key = "ctx_request_id"
 
@@ -62,9 +71,6 @@ const (
 	// UserID 认证后的 Sub2API 用户 ID，由 API Key 认证中间件设置。
 	// 供 service 层执行用户级策略，不能使用客户端请求体中的 user 标识替代。
 	UserID Key = "ctx_user_id"
-
-	// APIKeyID is the authenticated key identifier, never the secret key.
-	APIKeyID Key = "ctx_api_key_id"
 
 	// IsMaxTokensOneHaikuRequest 标识当前请求是否为 max_tokens=1 + haiku 模型的探测请求
 	// 用于 ClaudeCodeOnly 验证绕过（绕过 system prompt 检查，但仍需验证 User-Agent）

@@ -98,6 +98,12 @@ func isClientCanceledTransportError(ctx context.Context, err error) bool {
 //
 // passthrough tags the Ops error event for the OpenAI passthrough forward path.
 func (s *OpenAIGatewayService) handleOpenAIUpstreamTransportError(ctx context.Context, c *gin.Context, account *Account, err error, passthrough bool) error {
+	// A local egress rejection already carries the failover response. No
+	// transport was attempted, so skip network error logging and cooldowns.
+	var failover *UpstreamFailoverError
+	if errors.As(err, &failover) && failover.Reason == gatewayFailureReasonAccountEgressUnavailable {
+		return err
+	}
 	if isClientCanceledTransportError(ctx, err) {
 		return err
 	}
@@ -135,7 +141,13 @@ func (s *OpenAIGatewayService) handleOpenAIUpstreamTransportError(ctx context.Co
 
 	switch classifyUpstreamTransportError(err) {
 	case upstreamTransportReachability:
-		s.tempUnscheduleOpenAITransportError(ctx, account, safeErr, openAITransportReachabilityCooldown)
+		// A pool-mode upstream (e.g. a self-hosted cluster restarting) is expected
+		// to come back on its own, so reachability failures only fail the attempt
+		// over instead of cooling the whole pool account down. Rejected proxy
+		// credentials are a local configuration fault and still cool down below.
+		if !account.IsPoolMode() {
+			s.tempUnscheduleOpenAITransportError(ctx, account, safeErr, openAITransportReachabilityCooldown)
+		}
 	case upstreamTransportProxyAuth:
 		s.tempUnscheduleOpenAITransportError(ctx, account, safeErr, openAITransportProxyAuthCooldown)
 	}

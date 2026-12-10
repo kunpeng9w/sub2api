@@ -8,9 +8,11 @@ import batchImage from './batchImage'
 import admin from './admin'
 import misc from './misc'
 import networkStatus from './networkStatus'
+import accountEgressPolicy from './accountEgressPolicy'
 
 export default {
   networkStatus,
+  accountEgressPolicy,
   adminAccessKeys,
   mcp,
   ...landing,

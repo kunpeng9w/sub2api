@@ -221,7 +221,6 @@ func (s *httpUpstreamService) Do(req *http.Request, proxyURL string, accountID i
 	service.RecordAccountEgress(req.Context(), route)
 	attempt := s.audit.Begin(req.Context(), account, route, req.URL.String(), "http", "method", req.Method)
 	defer func() { attempt.FinishHTTP(resp, err) }()
-	req = attempt.TraceRequest(req)
 	applyGrokCLIProxyHeaders(req)
 	if err := s.validateRequestHost(req); err != nil {
 		return nil, err
@@ -239,6 +238,7 @@ func (s *httpUpstreamService) Do(req *http.Request, proxyURL string, accountID i
 
 	// 执行请求
 	client := s.httpClientForUpstreamRequest(entry.client, req, proxyURL)
+	client, req = s.prepareUpstreamRequestBody(client, req, attempt)
 	if !monitorrequest.Active(req.Context()) {
 		client = httpClientWithGrokAccessDeniedFallback(client)
 	}
@@ -285,7 +285,6 @@ func (s *httpUpstreamService) DoWithTLS(req *http.Request, proxyURL string, acco
 	service.RecordAccountEgress(req.Context(), route)
 	attempt := s.audit.Begin(req.Context(), account, route, req.URL.String(), "http", "method", req.Method)
 	defer func() { attempt.FinishHTTP(resp, err) }()
-	req = attempt.TraceRequest(req)
 	applyGrokCLIProxyHeaders(req)
 	upstreamProfile := service.HTTPUpstreamProfileDefault
 	if req != nil {
@@ -313,6 +312,7 @@ func (s *httpUpstreamService) DoWithTLS(req *http.Request, proxyURL string, acco
 	}
 
 	client := s.httpClientForUpstreamRequest(entry.client, req, proxyURL)
+	client, req = s.prepareUpstreamRequestBody(client, req, attempt)
 	if !monitorrequest.Active(req.Context()) {
 		client = httpClientWithGrokAccessDeniedFallback(client)
 	}

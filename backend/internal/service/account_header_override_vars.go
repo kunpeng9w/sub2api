@@ -69,6 +69,7 @@ func WithHeaderOverrideRequestScope(ctx context.Context, userID, apiKeyID int64,
 	if groupID != nil {
 		scope.groupID = *groupID
 	}
+	ctx = context.WithValue(ctx, ctxkey.UserID, userID)
 	return context.WithValue(ctx, headerOverrideScopeKey{}, scope)
 }
 

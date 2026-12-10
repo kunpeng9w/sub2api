@@ -75,8 +75,7 @@ func TestEgressAuditNamesRedactionAndStreaming(t *testing.T) {
 	id := int64(7)
 	account := &Account{ID: 42, Name: "模型账号", ProxyID: &id, Proxy: &Proxy{ID: id, Name: "美国住宅出口"}}
 	ctx := context.WithValue(context.Background(), ctxkey.RequestID, "req-1")
-	ctx = context.WithValue(ctx, ctxkey.UserID, int64(3))
-	ctx = context.WithValue(ctx, ctxkey.APIKeyID, int64(9))
+	ctx = WithHeaderOverrideRequestScope(ctx, 3, 9, nil)
 	p := a.Begin(ctx, account, "socks5://secret-user:secret-pass@proxy.example:8022", "https://api.example/v1?token=hidden", "http")
 	resp := &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader("stream"))}
 	p.FinishHTTP(resp, nil)
@@ -90,6 +89,7 @@ func TestEgressAuditNamesRedactionAndStreaming(t *testing.T) {
 	require.Equal(t, "socks5h://proxy.example:8022", row["proxy_endpoint"])
 	require.Equal(t, int64(42), row["account_id"])
 	require.Equal(t, int64(3), row["user_id"])
+	require.Equal(t, int64(9), row["api_key_id"])
 	require.Equal(t, "req-1", row["request_id"])
 	for _, r := range sink.snapshot() {
 		for _, v := range r {

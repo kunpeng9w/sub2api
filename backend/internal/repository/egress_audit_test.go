@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Wei-Shaw/sub2api/internal/config"
 	pkghttputil "github.com/Wei-Shaw/sub2api/internal/pkg/httputil"
 
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -46,11 +47,49 @@ func TestEgressAuditHTTPUsesCurrentProxyNameWithoutChangingBinding(t *testing.T)
 	requireNoUpstreamInFlight(t, s)
 }
 
+func TestEgressAuditHTTPGzipCountsTransportBytes(t *testing.T) {
+	sink := &upstreamEgressAuditSink{}
+	previousLogger := slog.Default()
+	slog.SetDefault(slog.New(sink))
+	t.Cleanup(func() { slog.SetDefault(previousLogger) })
+	var received atomic.Int64
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Content-Encoding") != "gzip" {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		n, err := io.Copy(io.Discard, r.Body)
+		if err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		received.Store(n)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	t.Cleanup(proxy.Close)
+	p := strictEgressBoundProxy(t, proxy.URL)
+	account := &service.Account{ID: 4, ProxyID: &p.ID, Proxy: p}
+	cfg := &config.Config{Gateway: config.GatewayConfig{UpstreamGzipRequestHosts: []string{"upstream.invalid"}}}
+	s := strictEgressHTTPUpstream(t, cfg, &strictEgressAccounts{value: account}, &strictEgressProxies{value: p})
+	body := gzipRepeatableJSON()
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "http://upstream.invalid/v1", strings.NewReader(body))
+	require.NoError(t, err)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := s.Do(req, p.URL(), account.ID, 1)
+	require.NoError(t, err)
+	require.NoError(t, resp.Body.Close())
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+	require.Positive(t, received.Load())
+	require.Less(t, received.Load(), int64(len(body)))
+	require.Equal(t, received.Load(), sink.requestBodyBytes.Load())
+	require.Equal(t, received.Load(), sink.requestContentLength.Load())
+}
+
 // This crosses the production binding check, upstream drain timer, body tracking
 // and audit wrapper. Closing twice must release exactly once; a retry must check
 // the current proxy again instead of using the old connection pool.
 func TestEgressAuditDrainUpgradeRechecksBindingAndReleasesOnce(t *testing.T) {
-	sink := &upgradeDrainAuditSink{}
+	sink := &upstreamEgressAuditSink{}
 	previousLogger := slog.Default()
 	slog.SetDefault(slog.New(sink))
 	t.Cleanup(func() { slog.SetDefault(previousLogger) })
@@ -106,19 +145,21 @@ func TestEgressAuditDrainUpgradeRechecksBindingAndReleasesOnce(t *testing.T) {
 }
 
 // Only counts the fixture account's final record; no asynchronous prober is used.
-type upgradeDrainAuditSink struct {
-	completed     atomic.Int64
-	cancelledRead atomic.Int64
+type upstreamEgressAuditSink struct {
+	completed            atomic.Int64
+	cancelledRead        atomic.Int64
+	requestBodyBytes     atomic.Int64
+	requestContentLength atomic.Int64
 }
 
-func (s *upgradeDrainAuditSink) Enabled(context.Context, slog.Level) bool { return true }
-func (s *upgradeDrainAuditSink) WithAttrs([]slog.Attr) slog.Handler       { return s }
-func (s *upgradeDrainAuditSink) WithGroup(string) slog.Handler            { return s }
-func (s *upgradeDrainAuditSink) Handle(_ context.Context, record slog.Record) error {
+func (s *upstreamEgressAuditSink) Enabled(context.Context, slog.Level) bool { return true }
+func (s *upstreamEgressAuditSink) WithAttrs([]slog.Attr) slog.Handler       { return s }
+func (s *upstreamEgressAuditSink) WithGroup(string) slog.Handler            { return s }
+func (s *upstreamEgressAuditSink) Handle(_ context.Context, record slog.Record) error {
 	if record.Message != "upstream_egress_completed" {
 		return nil
 	}
-	var account int64
+	var account, requestBodyBytes, requestContentLength int64
 	var outcome, phase, class string
 	record.Attrs(func(attr slog.Attr) bool {
 		switch attr.Key {
@@ -130,11 +171,17 @@ func (s *upgradeDrainAuditSink) Handle(_ context.Context, record slog.Record) er
 			phase = attr.Value.String()
 		case "last_network_error_class":
 			class = attr.Value.String()
+		case "request_body_bytes":
+			requestBodyBytes = attr.Value.Int64()
+		case "request_content_length":
+			requestContentLength = attr.Value.Int64()
 		}
 		return true
 	})
 	if account == 4 {
 		s.completed.Add(1)
+		s.requestBodyBytes.Store(requestBodyBytes)
+		s.requestContentLength.Store(requestContentLength)
 		if outcome == "canceled" && phase == "response_read" && class == "canceled" {
 			s.cancelledRead.Add(1)
 		}

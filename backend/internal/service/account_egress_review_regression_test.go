@@ -113,6 +113,41 @@ func TestStrictEgressPluginChecksCurrentBindingBeforeDispatch(t *testing.T) {
 	}
 }
 
+func TestStrictEgressSharedChatCompletionsTransport(t *testing.T) {
+	for _, scenario := range []string{"socks5", "missing", "inactive"} {
+		t.Run(scenario, func(t *testing.T) {
+			account := strictEgressAccount()
+			account.Type = AccountTypeAPIKey
+			upstream := &pluginRoutingHTTPUpstream{}
+			svc := &OpenAIGatewayService{httpUpstream: upstream}
+			switch scenario {
+			case "socks5":
+				account.Proxy.Protocol = "socks5"
+			case "missing":
+				account.Proxy = nil
+			case "inactive":
+				account.Proxy.Status = "inactive"
+			}
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+			resp, err := svc.sendCCUpstreamRequest(c.Request.Context(), c, account, "https://api.openai.com/v1/chat/completions", []byte(`{"model":"gpt-4o"}`), false, "token", "", "")
+			if scenario == "socks5" {
+				require.NoError(t, err)
+				require.Equal(t, 1, upstream.doCalls)
+				require.NoError(t, resp.Body.Close())
+				return
+			}
+			require.Nil(t, resp)
+			require.ErrorIs(t, err, ErrAccountProxyUnavailable)
+			var failover *UpstreamFailoverError
+			require.ErrorAs(t, err, &failover)
+			require.Equal(t, http.StatusServiceUnavailable, failover.StatusCode)
+			require.True(t, failover.ShouldRetryNextAccount())
+			require.Zero(t, upstream.doCalls)
+		})
+	}
+}
+
 func TestStrictEgressCountTokensWritesProtocolError(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	for _, endpoint := range []string{"anthropic", "anthropic passthrough", "openai native", "openai anthropic"} {
