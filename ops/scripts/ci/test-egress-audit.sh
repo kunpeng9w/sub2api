@@ -25,7 +25,27 @@ cp "$backend_dir/internal/service/egress_audit.go" \
    "$backend_dir/internal/service/egress_audit_test.go" "$audit_test_dir/"
 cat > "$audit_test_dir/model_test.go" <<'GO'
 package service
-import ("context"; "net/http")
+
+import (
+    "context"
+    "net/http"
+
+    "github.com/Wei-Shaw/sub2api/internal/pkg/ctxkey"
+)
+
+type headerOverrideScopeKey struct{}
+type HeaderOverrideRequestScope struct { apiKeyID int64 }
+
+func WithHeaderOverrideRequestScope(ctx context.Context, userID, apiKeyID int64, _ *int64) context.Context {
+    ctx = context.WithValue(ctx, ctxkey.UserID, userID)
+    return context.WithValue(ctx, headerOverrideScopeKey{}, &HeaderOverrideRequestScope{apiKeyID: apiKeyID})
+}
+
+func headerOverrideScopeFromContext(ctx context.Context) *HeaderOverrideRequestScope {
+    scope, _ := ctx.Value(headerOverrideScopeKey{}).(*HeaderOverrideRequestScope)
+    return scope
+}
+
 type Proxy struct { ID int64; Name string }
 type Account struct { ID int64; Name string; ProxyID *int64; Proxy *Proxy }
 type HTTPUpstream interface{}
