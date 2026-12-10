@@ -303,7 +303,8 @@ func TestOpenAIWSHTTPBridgeSharedItemsCountedOnceForLargeFrame(t *testing.T) {
 	}))
 	defer wsServer.Close()
 
-	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	// Race instrumentation can take over 30 seconds to send and replay the large frame.
+	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
 	defer cancel()
 	client, _, err := coderws.Dial(ctx, "ws"+strings.TrimPrefix(wsServer.URL, "http"), nil)
 	require.NoError(t, err)
