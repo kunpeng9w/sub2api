@@ -4,7 +4,10 @@ import AccountProxyField from '../AccountProxyField.vue'
 
 const { getEgressPolicy } = vi.hoisted(() => ({ getEgressPolicy: vi.fn() }))
 vi.mock('@/api/admin/accountEgressPolicy', () => ({ getEgressPolicy }))
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
+vi.mock('vue-i18n', async (importOriginal) => ({
+  ...await importOriginal<typeof import('vue-i18n')>(),
+  useI18n: () => ({ t: (key: string) => key })
+}))
 
 function render(extra = {}) {
   return mount(AccountProxyField, {
