@@ -13,6 +13,8 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/proxyurl"
 )
 
+const gatewayFailureReasonAccountEgressUnavailable GatewayFailureReason = "account_egress_unavailable"
+
 var ErrAccountProxyUnavailable = errors.New("account proxy unavailable; egress is blocked")
 
 // Local egress failures must take the same retry-next-account path as transport
@@ -21,7 +23,7 @@ func accountEgressUnavailable(cause error) *UpstreamFailoverError {
 	return &UpstreamFailoverError{
 		StatusCode:        http.StatusServiceUnavailable,
 		ResponseBody:      []byte(`{"error":{"type":"upstream_error","message":"Account egress is unavailable"}}`),
-		Reason:            GatewayFailureReason("account_egress_unavailable"),
+		Reason:            gatewayFailureReasonAccountEgressUnavailable,
 		NextAccountAction: NextAccountRetry,
 		Cause:             cause,
 	}

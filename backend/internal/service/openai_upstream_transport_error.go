@@ -98,6 +98,12 @@ func isClientCanceledTransportError(ctx context.Context, err error) bool {
 //
 // passthrough tags the Ops error event for the OpenAI passthrough forward path.
 func (s *OpenAIGatewayService) handleOpenAIUpstreamTransportError(ctx context.Context, c *gin.Context, account *Account, err error, passthrough bool) error {
+	// A local egress rejection already carries the failover response. No
+	// transport was attempted, so skip network error logging and cooldowns.
+	var failover *UpstreamFailoverError
+	if errors.As(err, &failover) && failover.Reason == gatewayFailureReasonAccountEgressUnavailable {
+		return err
+	}
 	if isClientCanceledTransportError(ctx, err) {
 		return err
 	}

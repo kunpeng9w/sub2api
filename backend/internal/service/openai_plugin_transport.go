@@ -19,7 +19,12 @@ func (s *OpenAIGatewayService) doOpenAIUpstream(request *http.Request, proxyURL 
 		return nil, err
 	}
 	if proxyURL != route {
-		return nil, ErrAccountProxyUnavailable
+		// Older callers supply the URL directly from the account snapshot.
+		// Compare the normalized form, including socks5 -> socks5h.
+		selected, _, parseErr := proxyurl.Parse(proxyURL)
+		if parseErr != nil || selected != route {
+			return nil, ErrAccountProxyUnavailable
+		}
 	}
 	route, err = ProxyRouteForTarget(s.cfg, request.URL.String(), route)
 	if err != nil {
