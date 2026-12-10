@@ -17,6 +17,7 @@ export type Provider =
   | 'deepseek'
   | 'minimax'
   | 'opencode_go'
+  | 'ollama_cloud'
 export type MonitorStatus = 'operational' | 'degraded' | 'failed' | 'error'
 /** 当前展示状态；暂停、未知不写入检测历史。 */
 export type MonitorDisplayStatus = MonitorStatus | 'paused' | 'unknown'

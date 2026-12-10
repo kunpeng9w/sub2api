@@ -239,6 +239,7 @@ func (s *httpUpstreamService) Do(req *http.Request, proxyURL string, accountID i
 
 	// 执行请求
 	client := s.httpClientForUpstreamRequest(entry.client, req, proxyURL)
+	client = s.httpClientWithGzip(client)
 	if !monitorrequest.Active(req.Context()) {
 		client = httpClientWithGrokAccessDeniedFallback(client)
 	}
@@ -313,6 +314,7 @@ func (s *httpUpstreamService) DoWithTLS(req *http.Request, proxyURL string, acco
 	}
 
 	client := s.httpClientForUpstreamRequest(entry.client, req, proxyURL)
+	client = s.httpClientWithGzip(client)
 	if !monitorrequest.Active(req.Context()) {
 		client = httpClientWithGrokAccessDeniedFallback(client)
 	}
