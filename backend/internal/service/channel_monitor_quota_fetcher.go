@@ -527,19 +527,21 @@ func (f *ChannelMonitorQuotaFetcher) fetchOllamaCloudQuota(account *Account, now
 		return quotaErrorSnapshot(monitorQuotaSourceOllamaCloud,
 			fmt.Sprintf("ollama cloud usage snapshot has no data (fetched at %s)", formatOllamaCloudFetchedAt(snapshot.FetchedAt)), now)
 	}
+	accountMode := account.GetOllamaCloudAccountMode()
 	out := &domain.MonitorQuotaSnapshot{
-		Source:    monitorQuotaSourceOllamaCloud,
-		Success:   true,
-		PlanLevel: snapshot.Data.Plan,
-		FetchedAt: fetchedAt,
+		Source:        monitorQuotaSourceOllamaCloud,
+		Success:       true,
+		PlanLevel:     snapshot.Data.Plan,
+		FetchedAt:     fetchedAt,
+		OllamaCredits: accountMode == AccountModeOllamaCredits,
 	}
-	if account.GetOllamaCloudAccountMode() == AccountModeOllamaLegacy {
+	if accountMode == AccountModeOllamaLegacy {
 		out.Tiers = ollamaCloudQuotaTiers(snapshot.Data)
 	}
 	if balance, ok := parseOllamaCloudBalanceUSD(snapshot.Data.Balance); ok {
 		out.Balance = &balance
 		out.Currency = "USD"
-		if account.GetOllamaCloudAccountMode() == AccountModeOllamaCredits {
+		if out.OllamaCredits {
 			out.BalanceLow = balance <= 0 || (f.balanceThreshold > 0 && balance < f.balanceThreshold)
 		}
 	}

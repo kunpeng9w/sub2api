@@ -55,6 +55,8 @@ type MonitorQuotaSnapshot struct {
 	Balances  []MonitorBalance   `json:"balances,omitempty"`   // 多币种余额（如 DeepSeek CNY+USD）
 	Currency  string             `json:"currency,omitempty"`   // 主余额币种
 	PlanLevel string             `json:"plan_level,omitempty"` // 套餐等级（如智谱 level）
+	// OllamaCredits 标记本次采样使用 Credits 模式，用于推导检测状态。
+	OllamaCredits bool `json:"-"`
 	// BalanceLow 表示国产按量付费账号或 Ollama Cloud Credits 账号余额低于阈值，
 	// 或国产按量付费账号被上游标记为不可用。多币种余额任一币种达标即健康。
 	BalanceLow bool `json:"balance_low,omitempty"`

@@ -142,8 +142,8 @@ func TestQuotaFetcher_OllamaCloudOkSnapshotMapsTiersAndBalance(t *testing.T) {
 	require.Equal(t, MonitorStatusOperational, deriveQuotaCheckResult(snapshot, "quota", time.Now()).Status)
 }
 
-// credits 类账号：只有余额没有窗口 → only-balance 降级（余额文本可解析时透出）。
-func TestQuotaFetcher_OllamaCloudBalanceOnlySnapshot(t *testing.T) {
+// 未设置账号模式的存量账号默认使用 Legacy，余额可展示，缺少窗口时无法判定健康。
+func TestQuotaFetcher_OllamaCloudLegacyBalanceOnlySnapshot(t *testing.T) {
 	fetcher, _, _, _, accounts := newQuotaFetcherTestSetup(t)
 	accounts.accounts[32] = ollamaCloudQuotaTestAccount(32, ollamaCloudUsageSnapshotExtra(
 		OllamaCloudUsageStatusOK, time.Now(),
@@ -157,6 +157,9 @@ func TestQuotaFetcher_OllamaCloudBalanceOnlySnapshot(t *testing.T) {
 	require.Empty(t, snapshot.Tiers)
 	require.NotNil(t, snapshot.Balance)
 	require.InDelta(t, 12, *snapshot.Balance, 0.001)
+	result := deriveQuotaCheckResult(snapshot, "quota", time.Now())
+	require.Equal(t, MonitorStatusError, result.Status)
+	require.Equal(t, "global 5h/7d quota unavailable", result.Message)
 }
 
 // 无法解析的余额文本跳过（余额仅展示，不做停调判定）。
